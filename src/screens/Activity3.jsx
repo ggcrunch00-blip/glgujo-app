@@ -1,8 +1,21 @@
 import { useState } from 'react'
 import { ZONE_CFG } from '../constants'
-import { ActivityHeader, InfoBanner, NavButtons, ZoneBadge, pageWrap } from '../components/shared'
+import { ActivityHeader, InfoBanner, NavButtons, ZoneBadge, RevisitModal, pageWrap } from '../components/shared'
 
-const SAMPLE = `지난주 화요일, 나는 우산을 챙기지 않고 학교에 갔다. 아침에는 하늘이 맑았기 때문에 비가 올 줄 몰랐다. 점심시간이 지나자 갑자기 굵은 빗방울이 떨어지기 시작했다. 나는 교문 앞에서 비가 그치기를 기다렸지만, 비는 점점 더 세게 내렸다. 옆 반 친구 지호가 '같이 쓰고 가자'라며 우산을 내밀었다. 우리는 좁은 우산 아래를 걸었는데, 내 왼쪽 어깨는 다 젖어 버렸다. 집에 돌아와서 지호가 고마웠다는 생각이 들었다. 앞으로는 날씨를 미리 확인하고 우산을 챙겨 다니겠다고 다짐했다.`
+const SAMPLES = [
+  {
+    label: '포기하지 않고 오른 백록담',
+    text: `지난 여름방학, 우리 가족은 한라산 백록담에 오르는 것을 목표로 제주도 여행을 떠났다. 평소에 운동을 좋아하지 않아서 '과연 오를 수 있을까?' 하는 걱정이 앞섰다. 처음에는 맑은 공기를 마시며 숲길을 걷는 것이 상쾌했다. 한두 시간이 지나자 다리가 무거워지고 숨이 턱 끝까지 차올랐다. '아빠, 저 못 가겠어요' 하며 울상을 지으니 아빠가 손을 꽉 잡으며 격려해 주셨다. 물을 한 모금 마시고 다시 힘을 내어 한 발 한 발 발걸음을 옮겼다. 드디어 귓가에 시원한 바람이 불고 눈앞에 백록담의 탁 트인 풍경이 나타났다. 포기하지 않고 끝까지 노력하면 무엇이든 이룰 수 있다는 것을 깨달았다.`,
+  },
+  {
+    label: '잊지 못할 가을 운동회 계주',
+    text: `10월 운동회에서 나는 청군 5학년 이어달리기 대표 선수로 뽑혔다. 반 친구들의 기대를 한 몸에 받아서 쉬는 시간마다 바통 주고받기 연습을 했다. 우리 청군이 1등을 유지하던 중, 세 번째 선수 지민이가 미끄러져 넘어졌다. 백군 선수들이 순식간에 우리를 앞질러 갔다. 나는 바통을 이어받자마자 이를 꽉 깨물고 죽을힘을 다해 달렸다. 귀 옆으로 쌩쌩 바람 소리가 들렸고, 반 친구들의 응원 소리가 나를 밀어주는 것 같았다. 간발의 차이로 2등으로 결승선을 통과했지만, 친구들이 달려와 어깨를 두드려 주었다. 경기엔 졌지만 한마음으로 달린 이 운동회가 가장 멋진 기억으로 남을 것 같다.`,
+  },
+  {
+    label: '우당탕탕 첫 가족 캠핑',
+    text: `지난달, 우리 가족은 처음으로 텐트를 사서 캠핑을 떠났다. 숲속에서 고기를 구워 먹고 별을 볼 생각에 일주일 전부터 들떠 있었다. 텐트를 치기 시작하자마자 굵은 빗방울이 떨어지기 시작했다. 아빠와 엄마는 비를 맞으며 허둥지둥 텐트를 쳤고, 나와 동생은 짐이 젖지 않게 지켰다. 바비큐 계획이 물거품이 되어 텐트 안에서 라면을 끓여 먹었다. 좁은 텐트 안에 옹기종기 모여 무서운 이야기를 나누고 카드게임도 했다. 다음 날 아침, 비가 갠 뒤의 캠핑장은 흙냄새와 풀내음으로 가득해 상쾌했다. 계획대로 되지 않아도 가족과 함께라면 어떤 상황이든 재미있는 추억이 된다는 것을 배웠다.`,
+  },
+]
 
 const COLOR_CFG = {
   처음:   { bg: '#FFF9C4', border: '#FAC775', txt: '#7B6000', dot: '#F9A825', label: '처음 (노랑)' },
@@ -67,13 +80,26 @@ function getFeedback(stats) {
 /* ── 입력 단계 ── */
 function InputPhase({ onStart }) {
   const [text, setText] = useState('')
+  const [showSamples, setShowSamples] = useState(false)
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1.4fr) minmax(0,1fr)', gap: 20, alignItems: 'start' }}>
       <div>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
           <p style={{ fontSize: 13, fontWeight: 600, color: '#444441' }}>내가 쓴 글 붙여넣기</p>
-          <button onClick={() => setText(SAMPLE)} style={{ padding: '6px 14px', borderRadius: 20, border: '0.5px solid #D3D1C7', background: '#fff', color: '#5F5E5A', fontSize: 12, fontWeight: 500, cursor: 'pointer' }}>예시 글 불러오기</button>
+          <button onClick={() => setShowSamples(p => !p)} style={{ padding: '6px 14px', borderRadius: 20, border: '0.5px solid #D3D1C7', background: showSamples ? '#F1EFE8' : '#fff', color: '#5F5E5A', fontSize: 12, fontWeight: 500, cursor: 'pointer' }}>
+            {showSamples ? '예시 닫기' : '예시 글 불러오기'}
+          </button>
         </div>
+        {showSamples && (
+          <div style={{ display: 'flex', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
+            {SAMPLES.map((s, i) => (
+              <button key={i} onClick={() => { setText(s.text); setShowSamples(false) }}
+                style={{ padding: '6px 14px', borderRadius: 20, border: '1px solid #185FA5', background: '#E6F1FB', color: '#185FA5', fontSize: 12, fontWeight: 500, cursor: 'pointer' }}>
+                {s.label}
+              </button>
+            ))}
+          </div>
+        )}
         <textarea value={text} onChange={e => setText(e.target.value)} placeholder="여기에 내가 쓴 글을 붙여넣거나 직접 써주세요..." style={{ fontFamily: 'inherit', fontSize: 14, lineHeight: 1.8, width: '100%', border: '1px solid #D3D1C7', borderRadius: 10, padding: '12px 14px', resize: 'vertical', outline: 'none', color: '#2C2C2A', background: '#fff', minHeight: 160 }} />
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 10 }}>
           <span style={{ fontSize: 12, color: '#888780' }}>문장 부호(. ? !)를 기준으로 자동으로 나뉘어요.</span>
@@ -195,15 +221,16 @@ function ColorPhase({ sentences, setSentences, tool, setTool, onBack, onNext }) 
         {allColored && feedback.some(f => f.type === 'ok') && (
           <div style={{ marginTop: 12, background: '#EAF3DE', border: '1px solid #97C459', borderRadius: 10, padding: '12px 14px' }}>
             <p style={{ fontSize: 13, fontWeight: 700, color: '#27500A', marginBottom: 4 }}>🎉 점검 완료!</p>
-            <p style={{ fontSize: 12, color: '#3B6D11' }}>이제 활동 4로 이동해서 3문장으로 정리해봐요.</p>
+            <p style={{ fontSize: 12, color: '#3B6D11' }}>이제 활동 5로 이동해서 자세하게 써봐요.</p>
           </div>
         )}
 
         <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
           <button onClick={onBack} style={{ width: '100%', padding: '10px 20px', borderRadius: 8, border: '1.5px solid #D3D1C7', background: '#fff', color: '#5F5E5A', fontWeight: 600, fontSize: 14, cursor: 'pointer', textAlign: 'left' }}>← 글 다시 입력</button>
           <button onClick={onNext} disabled={!allColored} style={{ width: '100%', padding: '10px 24px', borderRadius: 8, border: 'none', background: allColored ? '#185FA5' : '#D3D1C7', color: '#fff', fontWeight: 700, fontSize: 14, cursor: allColored ? 'pointer' : 'not-allowed' }}>
-            활동 4로 →
+            활동 5로 →
           </button>
+
           {!allColored && <p style={{ fontSize: 11, color: '#888780', textAlign: 'center' }}>모든 문장에 색을 칠하면 다음으로 이동해요</p>}
         </div>
       </div>
@@ -211,14 +238,42 @@ function ColorPhase({ sentences, setSentences, tool, setTool, onBack, onNext }) 
   )
 }
 
-export default function Activity3({ studentName, initialText = '', onPrev, onNext }) {
-  const [phase, setPhase] = useState(initialText ? 'color' : 'input')
-  const [sentences, setSentences] = useState(() => initialText ? splitSentences(initialText) : [])
+export default function Activity3({ studentName, initialText = '', onPrev, onNext, onGoHome, isCompleted, progressData }) {
+  const [phase, setPhase] = useState(() => {
+    if (progressData?.text) return 'color'
+    if (initialText) return 'color'
+    return 'input'
+  })
+  const [sentences, setSentences] = useState(() => {
+    if (progressData?.text) {
+      const base = splitSentences(progressData.text)
+      const colors = progressData.colors ?? {}
+      return base.map(s => ({ ...s, color: colors[s.id] ?? null }))
+    }
+    if (initialText) return splitSentences(initialText)
+    return []
+  })
   const [tool, setTool] = useState('처음')
+  const [showRevisit, setShowRevisit] = useState(!!isCompleted)
+
+  function handleRevisitReset() {
+    setPhase('input'); setSentences([]); setTool('처음'); setShowRevisit(false)
+  }
+
+  function handleGoHome() {
+    if (sentences.length > 0) {
+      const text = sentences.map(s => s.text).join(' ')
+      const colors = Object.fromEntries(sentences.map(s => [s.id, s.color]))
+      onGoHome?.({ text, colors })
+    } else {
+      onGoHome?.({})
+    }
+  }
 
   return (
     <div style={pageWrap}>
-      <ActivityHeader step={3} label="4단계 중 세 번째" title="형광펜으로 내 글 점검하기" current={3} />
+      {showRevisit && <RevisitModal onContinue={() => setShowRevisit(false)} onReset={handleRevisitReset} />}
+      <ActivityHeader step={4} label="6단계 중 네 번째" title="형광펜으로 내 글 점검하기" current={4} onGoHome={handleGoHome} />
       <InfoBanner>활동 2에서 만든 글이나 직접 쓴 글을 붙여넣으세요. 문장 단위로 나눠서 형광펜으로 칠할 수 있어요.</InfoBanner>
 
       {phase === 'input'

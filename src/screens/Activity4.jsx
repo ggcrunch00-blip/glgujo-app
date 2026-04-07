@@ -1,16 +1,15 @@
 import { useState } from 'react'
 import { ZONE_CFG } from '../constants'
-import { ActivityHeader, InfoBanner, ZoneBadge, FillChecker, pageWrap } from '../components/shared'
+import { ActivityHeader, InfoBanner, ZoneBadge, FillChecker, RevisitModal, pageWrap } from '../components/shared'
 
 const FRAMES = [
-  { zone: '처음',   hint: '왜 시작됐는지 + 어디로 갔는지', parts: ['나는 ', 'why', ' 때문에, ', 'where', '에 갔다.'], keys: ['why', 'where'], placeholders: { why: '이유나 목적', where: '장소' } },
-  { zone: '가운데', hint: '가장 기억에 남는 한 가지',       parts: ['거기서 ', 'what', ' 한 일이 있었다.'], keys: ['what'], placeholders: { what: '일어난 일' } },
-  { zone: '끝',     hint: '느낌이나 다짐',                  parts: ['그 뒤로 나는 ', 'feeling', '.'], keys: ['feeling'], placeholders: { feeling: '느낌·다짐' } },
+  { zone: '처음',   hint: '배경·상황·등장인물 설명', parts: ['나는 ', 'start', '.'], keys: ['start'], placeholders: { start: '배경, 이유, 상황 등을 자유롭게' } },
+  { zone: '가운데', hint: '가장 기억에 남는 한 가지', parts: ['그때 ', 'what', ' 한 일이 있었다.'], keys: ['what'], placeholders: { what: '일어난 일' } },
+  { zone: '끝',     hint: '느낌이나 다짐',            parts: ['그 뒤로 나는 ', 'feeling', '.'], keys: ['feeling'], placeholders: { feeling: '느낌·다짐' } },
 ]
 
 const FILL_ITEMS = [
-  { label: '이유', key: 'why',     zone: '처음' },
-  { label: '장소', key: 'where',   zone: '처음' },
+  { label: '처음', key: 'start',   zone: '처음' },
   { label: '사건', key: 'what',    zone: '가운데' },
   { label: '느낌', key: 'feeling', zone: '끝' },
 ]
@@ -69,17 +68,22 @@ function CompletedScreen({ inputs, studentName, onReset, onHome }) {
   )
 }
 
-export default function Activity4({ studentName, onPrev, onSubmit, onHome }) {
-  const [inputs, setInputs] = useState({ why: '', where: '', what: '', feeling: '' })
+export default function Activity4({ studentName, onPrev, onSubmit, onHome, onGoHome, isCompleted }) {
+  const [inputs, setInputs] = useState({ start: '', what: '', feeling: '' })
   const [submitted, setSubmitted] = useState(false)
   const [showExample, setShowExample] = useState(false)
+  const [showRevisit, setShowRevisit] = useState(!!isCompleted)
+
+  function handleRevisitReset() {
+    setInputs({ start: '', what: '', feeling: '' }); setSubmitted(false); setShowRevisit(false)
+  }
 
   const complete = Object.values(inputs).every(v => v.trim())
   const filledCount = Object.values(inputs).filter(v => v.trim()).length
 
   function setField(key, val) { setInputs(p => ({ ...p, [key]: val })) }
   function handleSubmit() { if (complete) { onSubmit(inputs); setSubmitted(true) } }
-  function handleReset() { setInputs({ why: '', where: '', what: '', feeling: '' }); setSubmitted(false) }
+  function handleReset() { setInputs({ start: '', what: '', feeling: '' }); setSubmitted(false) }
 
   if (submitted) {
     return <CompletedScreen inputs={inputs} studentName={studentName} onReset={handleReset} onHome={onHome} />
@@ -87,7 +91,8 @@ export default function Activity4({ studentName, onPrev, onSubmit, onHome }) {
 
   return (
     <div style={pageWrap}>
-      <ActivityHeader step={4} label="마지막 단계" title="3문장으로 내 글 정리하기" current={4} />
+      {showRevisit && <RevisitModal onContinue={() => setShowRevisit(false)} onReset={handleRevisitReset} />}
+      <ActivityHeader step={6} label="마지막 단계" title="3문장으로 내 글 정리하기" current={6} onGoHome={onGoHome} />
 
       <div style={{ background: '#EFF6FD', border: '0.5px solid #B5D4F4', borderRadius: 10, padding: '9px 14px', marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
         <span style={{ fontSize: 13, color: '#0C447C', lineHeight: 1.6, flex: 1 }}>빈칸을 채우면 처음·가운데·끝이 담긴 3문장이 완성돼요. 짧고 간단하게 써봐요!</span>
@@ -98,10 +103,14 @@ export default function Activity4({ studentName, onPrev, onSubmit, onHome }) {
 
       {showExample && (
         <div style={{ background: '#FFF9C4', border: '1px solid #FAC775', borderRadius: 10, padding: '12px 16px', marginBottom: '1.25rem', fontSize: 13, color: '#7B6000', lineHeight: 2 }}>
-          <strong>예시)</strong><br />
-          나는 <u>축구가 하고 싶어서</u> 때문에, <u>학교 운동장</u>에 갔다.<br />
-          거기서 <u>넘어졌지만 다시 일어나</u> 한 일이 있었다.<br />
-          그 뒤로 나는 <u>포기하지 않는 것이 중요하다는 걸 알게 됐다</u>.
+          <strong>예시 1)</strong><br />
+          나는 <u>지난 주말 친구들과 학교 운동장에서 축구를 하고 있었다</u>.<br />
+          그때 <u>넘어졌지만 다시 일어나</u> 한 일이 있었다.<br />
+          그 뒤로 나는 <u>포기하지 않는 것이 중요하다는 걸 알게 됐다</u>.<br /><br />
+          <strong>예시 2)</strong><br />
+          나는 <u>처음으로 혼자 동생을 돌봐야 했던 어느 토요일이 생각난다</u>.<br />
+          그때 <u>동생이 울음을 멈추지 않아 어쩔 줄 몰랐던</u> 한 일이 있었다.<br />
+          그 뒤로 나는 <u>부모님이 얼마나 대단한 분인지 새삼 느꼈다</u>.
         </div>
       )}
 

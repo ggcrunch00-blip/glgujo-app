@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ACTIVITY_META } from '../constants'
 
-export default function Home({ studentName, setStudentName, completed, onGoActivity }) {
+export default function Home({ studentName, setStudentName, completed, onGoActivity, onReset, onGoTextManager }) {
   const [nameInput, setNameInput] = useState(studentName)
   const [editingName, setEditingName] = useState(!studentName)
 
@@ -31,7 +31,7 @@ export default function Home({ studentName, setStudentName, completed, onGoActiv
           글의 구조 익히기
         </h1>
         <p style={{ fontSize: 14, color: '#888780' }}>
-          처음 · 가운데 · 끝을 배우는 4가지 활동
+          처음 · 가운데 · 끝을 배우는 6가지 활동
         </p>
       </div>
 
@@ -179,6 +179,24 @@ export default function Home({ studentName, setStudentName, completed, onGoActiv
           이름을 먼저 입력해야 활동을 시작할 수 있어요.
         </div>
       )}
+
+      {/* 글감 관리 + 다른 사람으로 시작 */}
+      <div style={{ marginTop: '2.5rem', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
+        <button
+          onClick={onGoTextManager}
+          style={{ padding: '8px 20px', borderRadius: 20, border: '1px solid #D3D1C7', background: '#fff', color: '#5F5E5A', fontSize: 13, fontWeight: 500, cursor: 'pointer' }}
+        >
+          글감 관리
+        </button>
+        {studentName && (
+          <button
+            onClick={onReset}
+            style={{ background: 'transparent', border: 'none', color: '#B4B2A9', fontSize: 13, textDecoration: 'underline', cursor: 'pointer', padding: '4px 16px' }}
+          >
+            다른 사람으로 시작
+          </button>
+        )}
+      </div>
     </div>
   )
 }

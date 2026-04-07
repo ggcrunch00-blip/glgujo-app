@@ -1,16 +1,39 @@
 import { useState, useRef, useEffect } from 'react'
 import { ZONE_CFG } from '../constants'
-import { ActivityHeader, InfoBanner, NavButtons, ZoneBadge, PreviewZone, FillChecker, pageWrap } from '../components/shared'
+import { ActivityHeader, InfoBanner, NavButtons, ZoneBadge, PreviewZone, FillChecker, RevisitModal, pageWrap } from '../components/shared'
 
-const HINTS = {
-  start: '예) 지난 주말, 친구 민준이와 함께 학교 운동장에 나갔다. 오랜만에 축구를 하기로 약속했기 때문이다.',
-  mid: [
-    '예) 먼저 운동장에 도착해 준비 운동을 했다. 그런데 공을 차다가 그만 넘어지고 말았다.',
-    '예) 무릎에서 피가 났지만 참고 계속 경기를 했다. 민준이가 걱정하며 밴드를 가져다주었다.',
-    '예) 결국 우리 팀이 3대 2로 이겼다. 다쳐도 이기니까 기분이 정말 좋았다.',
-  ],
-  end: '예) 그 일이 있고 나서 다쳐도 포기하지 않는 것이 중요하다는 것을 알게 됐다. 다음에는 더 열심히 하고 싶다.',
-}
+const HINTS_SETS = [
+  {
+    label: '동생 돌보기 대작전',
+    start: '예) 지난 토요일, 엄마가 급한 일이 생겨서 나는 일곱 살 남동생을 혼자 돌봐야 했다.',
+    mid: [
+      '예) 먼저 블록 놀이를 해 주었지만 동생은 곧 싫증을 내며 울기 시작했다.',
+      '예) 초콜릿도 줘보고 우스운 표정도 지어 보았지만 아무 소용이 없었다.',
+      '예) 이불과 의자로 비밀 기지를 만들어 주었더니 동생이 활짝 웃으며 들어갔다.',
+    ],
+    end: '예) 동생을 돌보는 일이 생각보다 훨씬 힘들었다. 매일 우리를 돌봐주시는 부모님이 얼마나 고마운지 새삼 느꼈다.',
+  },
+  {
+    label: '내가 만든 특별한 계란말이',
+    start: '예) 부모님 결혼기념일 아침, 감사 선물로 계란말이를 만들기로 했다. 유튜브를 보며 앞치마를 두를 때만 해도 멋진 요리사가 된 것 같았다.',
+    mid: [
+      '예) 계란을 깰 때 껍질이 그릇에 떨어져 건져내느라 애를 먹었다.',
+      '예) 프라이팬이 너무 뜨거워 계란이 금세 거뭇거뭇 타버렸다.',
+      '예) 뒤집개로 예쁘게 말려 했지만 옆구리가 터지고 말았다.',
+    ],
+    end: '예) 울퉁불퉁한 계란말이를 맛있다며 남김없이 드신 부모님을 보며 다음엔 더 잘 만들어 드려야겠다고 다짐했다.',
+  },
+  {
+    label: '할머니 댁에서 혼자 잔 날',
+    start: '예) 방학 첫날, 부모님이 출장을 가게 되어 난생처음 할머니 댁에서 혼자 자야 했다.',
+    mid: [
+      '예) 저녁을 먹고 불이 꺼지자 완전히 깜깜해졌다.',
+      '예) 창밖 바람 소리가 날 때마다 자꾸 다른 소리처럼 들렸다.',
+      '예) 결국 할머니 방문을 두드리며 무섭다고 말했다.',
+    ],
+    end: '예) 할머니와 이불을 덮고 자고 나서, 밤에 무서워도 가족이 곁에 있으면 든든하다는 걸 깨달았다.',
+  },
+]
 
 function AutoTA({ value, onChange, placeholder, rows = 2 }) {
   const ref = useRef(null)
@@ -56,11 +79,18 @@ const MID_LABELS = [
   { n: '③', label: '마지막으로 어떤 일이 있었나요?' },
 ]
 
-export default function Activity2({ studentName, onPrev, onNext }) {
-  const [startText, setStartText] = useState('')
-  const [mid, setMid] = useState(['', '', ''])
-  const [endText, setEndText] = useState('')
+export default function Activity2({ studentName, onPrev, onNext, onGoHome, isCompleted, initialData }) {
+  const [startText, setStartText] = useState(initialData?.startText ?? '')
+  const [mid, setMid] = useState(initialData?.mid ?? ['', '', ''])
+  const [endText, setEndText] = useState(initialData?.endText ?? '')
   const [showHint, setShowHint] = useState(false)
+  const [hintIdx, setHintIdx] = useState(0)
+  const [showRevisit, setShowRevisit] = useState(!!isCompleted)
+  const HINTS = HINTS_SETS[hintIdx]
+
+  function handleRevisitReset() {
+    setStartText(''); setMid(['', '', '']); setEndText(''); setShowRevisit(false)
+  }
 
   const complete = startText.trim() && mid.every(t => t.trim()) && endText.trim()
   const filled = [startText, ...mid, endText].filter(t => t.trim()).length
@@ -83,14 +113,24 @@ export default function Activity2({ studentName, onPrev, onNext }) {
 
   return (
     <div style={pageWrap}>
-      <ActivityHeader step={2} label="4단계 중 두 번째" title="질문 사다리로 구조 잡기" current={2} />
+      {showRevisit && <RevisitModal onContinue={() => setShowRevisit(false)} onReset={handleRevisitReset} />}
+      <ActivityHeader step={3} label="6단계 중 세 번째" title="질문 사다리로 구조 잡기" current={3} onGoHome={onGoHome} />
 
-      <div style={{ background: '#F1EFE8', border: '0.5px solid #D3D1C7', borderRadius: 10, padding: '9px 14px', marginBottom: '1.25rem', fontSize: 13, color: '#5F5E5A', lineHeight: 1.6, display: 'flex', alignItems: 'center', gap: 10 }}>
+      <div style={{ background: '#F1EFE8', border: '0.5px solid #D3D1C7', borderRadius: 10, padding: '9px 14px', marginBottom: showHint ? 6 : '1.25rem', fontSize: 13, color: '#5F5E5A', lineHeight: 1.6, display: 'flex', alignItems: 'center', gap: 10 }}>
         <span style={{ flex: 1 }}>질문에 답하다 보면 글의 뼈대가 완성돼요. 짧게 써도 괜찮아요.</span>
         <button onClick={() => setShowHint(p => !p)} style={{ padding: '5px 12px', borderRadius: 20, border: '0.5px solid #D3D1C7', background: showHint ? '#FFF9C4' : '#fff', color: showHint ? '#7B6000' : '#5F5E5A', fontSize: 11, fontWeight: 500, cursor: 'pointer', whiteSpace: 'nowrap' }}>
           {showHint ? '✦ 예시 숨기기' : '✦ 예시 보기'}
         </button>
       </div>
+      {showHint && (
+        <div style={{ display: 'flex', gap: 6, marginBottom: '1.25rem', flexWrap: 'wrap' }}>
+          {HINTS_SETS.map((h, i) => (
+            <button key={i} onClick={() => setHintIdx(i)} style={{ padding: '4px 12px', borderRadius: 20, border: `1px solid ${i === hintIdx ? '#7B6000' : '#D3D1C7'}`, background: i === hintIdx ? '#FFF9C4' : '#fff', color: i === hintIdx ? '#7B6000' : '#5F5E5A', fontSize: 11, fontWeight: i === hintIdx ? 700 : 400, cursor: 'pointer' }}>
+              {h.label}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', gap: 16, alignItems: 'start' }}>
         {/* 입력 */}
@@ -155,7 +195,7 @@ export default function Activity2({ studentName, onPrev, onNext }) {
       <NavButtons
         onPrev={onPrev}
         onNext={() => onNext({ startText, mid, endText })}
-        nextLabel="활동 3으로 →"
+        nextLabel="활동 4로 →"
         nextDisabled={!complete}
         hint={!complete ? '모든 칸을 채우면 다음으로 이동해요' : ''}
       />

@@ -1,7 +1,7 @@
 import { ZONE_CFG } from '../constants'
 
 /* ── 활동 번호 진행 점 ── */
-export function ProgressDots({ current, total = 4 }) {
+export function ProgressDots({ current, total = 6 }) {
   return (
     <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
       {Array.from({ length: total }, (_, i) => (
@@ -22,7 +22,7 @@ export function ProgressDots({ current, total = 4 }) {
 }
 
 /* ── 활동 헤더 ── */
-export function ActivityHeader({ step, label, title, current }) {
+export function ActivityHeader({ step, label, title, current, total, onGoHome }) {
   return (
     <div style={{
       display: 'flex', alignItems: 'center',
@@ -40,7 +40,18 @@ export function ActivityHeader({ step, label, title, current }) {
           {title}
         </h1>
       </div>
-      <ProgressDots current={current} />
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        {onGoHome && (
+          <button onClick={onGoHome} style={{
+            fontSize: 12, color: '#888780', border: '0.5px solid #D3D1C7',
+            borderRadius: 20, padding: '4px 12px', background: '#fff',
+            cursor: 'pointer', fontFamily: 'inherit',
+          }}>
+            처음으로
+          </button>
+        )}
+        <ProgressDots current={current} total={total} />
+      </div>
     </div>
   )
 }
@@ -205,6 +216,49 @@ export function FillChecker({ items }) {
             </div>
           )
         })}
+      </div>
+    </div>
+  )
+}
+
+/* ── 완료 활동 재진입 모달 ── */
+export function RevisitModal({ onContinue, onReset }) {
+  return (
+    <div style={{
+      position: 'fixed', inset: 0, zIndex: 200,
+      background: 'rgba(0,0,0,0.45)',
+      display: 'flex', alignItems: 'center', justifyContent: 'center',
+      padding: '1rem',
+    }}>
+      <div style={{
+        background: '#fff', borderRadius: 16, padding: '28px 28px 24px',
+        maxWidth: 360, width: '100%',
+        boxShadow: '0 8px 32px rgba(0,0,0,.2)',
+        textAlign: 'center',
+      }}>
+        <div style={{ fontSize: 44, marginBottom: 10 }}>✅</div>
+        <h2 style={{ fontSize: 18, fontWeight: 700, color: '#2C2C2A', margin: '0 0 8px' }}>
+          이미 완료한 활동이에요
+        </h2>
+        <p style={{ fontSize: 14, color: '#888780', margin: '0 0 24px', lineHeight: 1.6 }}>
+          이어서 볼까요, 아니면 처음부터 다시 할까요?
+        </p>
+        <div style={{ display: 'flex', gap: 10, justifyContent: 'center' }}>
+          <button onClick={onReset} style={{
+            padding: '10px 20px', borderRadius: 8,
+            border: '1.5px solid #D3D1C7', background: '#fff',
+            color: '#5F5E5A', fontWeight: 600, fontSize: 14, cursor: 'pointer',
+          }}>
+            처음부터
+          </button>
+          <button onClick={onContinue} style={{
+            padding: '10px 24px', borderRadius: 8, border: 'none',
+            background: '#185FA5', color: '#fff', fontWeight: 700,
+            fontSize: 14, cursor: 'pointer',
+          }}>
+            계속하기
+          </button>
+        </div>
       </div>
     </div>
   )
