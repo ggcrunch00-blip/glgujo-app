@@ -157,6 +157,16 @@ function loadCustomTexts() {
 
 function shuffle(a) { return [...a].sort(() => Math.random() - 0.5) }
 
+// 주어진 글감의 카드별 정답(처음/가운데/끝) 맵을 돌려준다.
+function answersFor(key) {
+  if (key?.startsWith('custom_')) {
+    const ct = loadCustomTexts().find(t => t.id === key)
+    return ct ? Object.fromEntries(ct.cards.map(c => [c.id, c.ans])) : {}
+  }
+  const t = TEXTS[key]
+  return t ? Object.fromEntries(t.cards.map(c => [c.id, c.ans])) : {}
+}
+
 function HL({ text, hl, show }) {
   if (!show || !hl?.length) return <>{text}</>
   let parts = [{ t: text, type: null }]
@@ -194,11 +204,10 @@ export default function Activity1({ studentName, onPrev, onNext, onGoHome, isCom
     const ct = loadCustomTexts()
     return Object.fromEntries(ct.map(t => [t.id, shuffle(t.cards)]))
   })
+  // placement에는 칸에 놓인 모든 카드가 담긴다. 정답이면 잠기고, 오답이면 빨갛게 남아 다시 옮길 수 있다.
   const [placement, setPlacement] = useState(progressData?.placement ?? {})
   const [selected, setSelected] = useState(null)
-  const [checked, setChecked] = useState(progressData?.checked ?? false)
   const [showHL, setShowHL] = useState(true)
-  const [attemptCount, setAttemptCount] = useState(progressData?.attemptCount ?? 0)
   const [solvedKeys, setSolvedKeys] = useState(() => new Set(progressData?.solvedKeys ?? []))
   const [dragging, setDragging] = useState(null)
   const [showRevisit, setShowRevisit] = useState(!!isCompleted)
@@ -207,12 +216,30 @@ export default function Activity1({ studentName, onPrev, onNext, onGoHome, isCom
 
   const isCustom = textKey.startsWith('custom_')
   const cards = isCustom ? (shuffledCustom[textKey] ?? []) : (shuffled[textKey] ?? [])
-  const poolCards = cards.filter(c => !placement[c.id])
+  const correctCount = cards.filter(c => placement[c.id] === c.ans).length
+  const allCorrect = correctCount === cards.length && cards.length > 0
+  const poolCards = cards.filter(c => placement[c.id] == null)
   const allPlaced = poolCards.length === 0 && cards.length > 0
-  const score = checked && !isCustom ? cards.filter(c => placement[c.id] === c.ans).length : 0
-  const canGoNext = isCustom
-    ? checked
-    : checked && (score === cards.length || attemptCount >= 2)
+  const canGoNext = allCorrect
+
+  const isLocked = id => {
+    const card = cards.find(c => c.id === id)
+    return !!card && placement[id] === card.ans   // 맞힌 카드는 잠김
+  }
+
+  // 카드 하나를 칸에 놓는다 → 정답이면 그 자리에 고정, 오답이면 빨갛게 남겨 다시 옮길 수 있게 한다.
+  function place(cardId, zone) {
+    if (isLocked(cardId)) return
+    setPlacement(p => ({ ...p, [cardId]: zone }))
+    setSelected(null)
+  }
+
+  // 모두 맞히면 해당 글감을 '완료'로 표시
+  useEffect(() => {
+    if (allCorrect) {
+      setSolvedKeys(prev => (prev.has(textKey) ? prev : new Set([...prev, textKey])))
+    }
+  }, [allCorrect, textKey])
 
   useEffect(() => {
     if (!dragging) return
@@ -229,7 +256,7 @@ export default function Activity1({ studentName, onPrev, onNext, onGoHome, isCom
           if (!ref) continue
           const rect = ref.getBoundingClientRect()
           if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) {
-            setPlacement(p => ({ ...p, [dragging.id]: zone })); break
+            place(dragging.id, zone); break
           }
         }
       }
@@ -241,32 +268,26 @@ export default function Activity1({ studentName, onPrev, onNext, onGoHome, isCom
   }, [dragging?.id])
 
   function changeText(key) {
-    setTextKey(key); setPlacement({}); setSelected(null); setChecked(false); setAttemptCount(0)
+    setTextKey(key); setPlacement({}); setSelected(null)
   }
-  function tapCard(id) { if (checked || dragging) return; setSelected(p => p === id ? null : id) }
+  function tapCard(id) {
+    if (dragging || isLocked(id)) return   // 더미 카드와 빨간(오답) 카드는 선택 가능, 맞힌 카드는 잠김
+    setSelected(p => p === id ? null : id)
+  }
   function tapZone(zone) {
-    if (!selected || checked) return
-    setPlacement(p => { const n = { ...p }; if (n[selected] === zone) delete n[selected]; else n[selected] = zone; return n })
-    setSelected(null)
+    if (!selected) return
+    place(selected, zone)
   }
-  function doCheck() {
-    if (allPlaced && !checked) {
-      setChecked(true)
-      if (!isCustom) {
-        setAttemptCount(c => c + 1)
-        const newScore = cards.filter(c => placement[c.id] === c.ans).length
-        if (newScore === cards.length) setSolvedKeys(prev => new Set([...prev, textKey]))
-      }
-    }
+  function doReset() {
+    setPlacement({}); setSelected(null)
   }
-  function doReset() { setPlacement({}); setSelected(null); setChecked(false) }
-  function handleRevisitReset() { doReset(); setAttemptCount(0); setShowRevisit(false) }
+  function handleRevisitReset() { doReset(); setShowRevisit(false) }
   function handleGoHome() {
-    onGoHome?.({ textKey, placement, checked, attemptCount, solvedKeys: [...solvedKeys] })
+    onGoHome?.({ textKey, placement, solvedKeys: [...solvedKeys] })
   }
 
   function onCardPointerDown(e, card) {
-    if (checked) return
+    if (isLocked(card.id)) return   // 맞힌 카드는 고정, 빨간(오답) 카드는 다시 드래그 가능
     e.preventDefault()
     setSelected(null)
     setDragging({ id: card.id, x: e.clientX, y: e.clientY, text: card.text })
@@ -280,27 +301,26 @@ export default function Activity1({ studentName, onPrev, onNext, onGoHome, isCom
     changeText(newText.id)
   }
 
-  const hint = !checked
+  const hint = allCorrect
     ? ''
-    : !canGoNext
-    ? `다시 하기를 한 번 더 누르면 다음으로 넘어갈 수 있어요. (${attemptCount}/2회)`
-    : !isCustom && score !== cards.length
-    ? '2번 시도했어요. 다음으로 이동할 수 있어요.'
-    : ''
+    : allPlaced
+    ? '빨간 카드를 다른 칸으로 옮겨 모두 초록색이 되면 다음으로 넘어갈 수 있어요.'
+    : '모든 카드를 알맞은 칸에 놓으면 다음으로 넘어갈 수 있어요.'
 
-  function CardItem({ card }) {
+  // state: 'pool'(더미) | 'correct'(정답 고정) | 'wrong'(오답 — 다시 옮길 수 있음)
+  function CardItem({ card, state = 'pool' }) {
     const isSel = selected === card.id
     const isDraggingCard = dragging?.id === card.id
-    const isOk = (!isCustom && checked) ? placement[card.id] === card.ans : null
+    const interactive = state !== 'correct'   // 더미·오답 카드는 다시 선택/드래그 가능, 맞힌 카드만 잠김
     return (
       <div
-        onPointerDown={e => onCardPointerDown(e, card)}
-        onClick={() => tapCard(card.id)}
+        onPointerDown={interactive ? (e => onCardPointerDown(e, card)) : undefined}
+        onClick={interactive ? (() => tapCard(card.id)) : undefined}
         style={{
-          background: isDraggingCard ? '#EFF6FD' : (isOk === true ? '#EAF3DE' : isOk === false ? '#FCEBEB' : isSel ? '#EFF6FD' : '#fff'),
-          border: `${isSel && !checked ? 2 : 1}px solid ${isDraggingCard ? '#185FA5' : (isOk === true ? '#3B6D11' : isOk === false ? '#A32D2D' : isSel ? '#185FA5' : '#D3D1C7')}`,
+          background: isDraggingCard ? '#EFF6FD' : (state === 'correct' ? '#EAF3DE' : state === 'wrong' ? '#FCEBEB' : isSel ? '#EFF6FD' : '#fff'),
+          border: `${isSel ? 2 : 1}px solid ${isDraggingCard ? '#185FA5' : (state === 'correct' ? '#3B6D11' : state === 'wrong' ? '#A32D2D' : isSel ? '#185FA5' : '#D3D1C7')}`,
           borderRadius: 10, padding: '9px 11px', marginBottom: 7,
-          cursor: checked ? 'default' : 'grab',
+          cursor: interactive ? 'grab' : 'default',
           display: 'flex', alignItems: 'flex-start', gap: 8,
           fontSize: 14, lineHeight: 1.65, color: '#2C2C2A',
           userSelect: 'none', touchAction: 'none',
@@ -308,15 +328,10 @@ export default function Activity1({ studentName, onPrev, onNext, onGoHome, isCom
           transition: 'border-color .15s, background .15s, opacity .15s',
         }}
       >
-        {!checked && <span style={{ color: '#B4B2A9', fontSize: 16, flexShrink: 0, marginTop: 1 }}>⠿</span>}
+        {interactive && <span style={{ color: state === 'wrong' ? '#C98A8A' : '#B4B2A9', fontSize: 16, flexShrink: 0, marginTop: 1 }}>⠿</span>}
         <span style={{ flex: 1 }}><HL text={card.text} hl={card.hl ?? []} show={showHL && !isCustom} /></span>
-        {isOk === true && <span style={{ flexShrink: 0, fontWeight: 700, fontSize: 15, color: '#3B6D11' }}>✓</span>}
-        {isOk === false && (
-          <>
-            <span style={{ flexShrink: 0, fontWeight: 700, fontSize: 15, color: '#A32D2D' }}>✗</span>
-            <span style={{ flexShrink: 0, fontSize: 11, color: '#085041', background: '#E1F5EE', border: '0.5px solid #9FE1CB', borderRadius: 20, padding: '2px 8px', whiteSpace: 'nowrap' }}>→ {card.ans}</span>
-          </>
-        )}
+        {state === 'correct' && <span style={{ flexShrink: 0, fontWeight: 700, fontSize: 15, color: '#3B6D11' }}>✓</span>}
+        {state === 'wrong' && <span style={{ flexShrink: 0, fontWeight: 700, fontSize: 13, color: '#A32D2D', whiteSpace: 'nowrap' }}>✗ 다시 옮겨요</span>}
       </div>
     )
   }
@@ -341,7 +356,7 @@ export default function Activity1({ studentName, onPrev, onNext, onGoHome, isCom
       <ActivityHeader step={1} label="6단계 중 첫 번째" title="문장 카드 분류하기" current={1} onGoHome={handleGoHome} />
 
       <InfoBanner color={selected ? 'blue' : 'gray'}>
-        {selected ? '✦ 카드를 선택했어요! 아래 칸(처음 / 가운데 / 끝)을 탭하면 이동해요.' : '카드를 탭해 선택하거나 드래그해서 알맞은 칸에 놓으세요. 모두 배치하면 정답을 확인할 수 있어요.'}
+        {selected ? '✦ 카드를 선택했어요! 처음 / 가운데 / 끝 칸을 탭하면 바로 확인해요.' : '카드를 탭하거나 드래그해서 알맞은 칸에 놓으세요. 맞으면 초록색으로 고정되고, 틀리면 빨갛게 표시돼요 — 빨간 카드는 다른 칸으로 다시 옮기면 돼요.'}
       </InfoBanner>
 
       {/* 글감 선택 */}
@@ -394,7 +409,7 @@ export default function Activity1({ studentName, onPrev, onNext, onGoHome, isCom
 
       {isCustom && (
         <div style={{ background: '#FFF3E0', border: '0.5px solid #FFCC80', borderRadius: 10, padding: '9px 14px', marginBottom: '1rem', fontSize: 13, color: '#7B4F00' }}>
-          ✦ 내 글 활동 중 — 카드를 처음 / 가운데 / 끝 칸에 놓은 뒤 <strong>내 분류 저장하기</strong>를 눌러보세요.
+          ✦ 내 글 활동 중 — 카드를 알맞은 칸에 놓아보세요. 맞으면 <strong>초록색으로 고정</strong>돼요.
         </div>
       )}
 
@@ -416,8 +431,8 @@ export default function Activity1({ studentName, onPrev, onNext, onGoHome, isCom
           {ZONES.map(zone => {
             const z = ZONE_CFG[zone]
             const zCards = cards.filter(c => placement[c.id] === zone)
-            const isTarget = !!selected && !checked
-            const isDragOver = !!dragging && !checked
+            const isTarget = !!selected
+            const isDragOver = !!dragging
             return (
               <div key={zone} ref={el => { zoneRefs.current[zone] = el }} onClick={() => tapZone(zone)} style={{
                 border: isTarget || isDragOver ? `2px dashed ${z.border}` : `1px solid ${z.border}`,
@@ -432,7 +447,7 @@ export default function Activity1({ studentName, onPrev, onNext, onGoHome, isCom
                 <div style={{ padding: zCards.length ? '10px 10px 4px' : '10px' }}>
                   {zCards.length === 0
                     ? <p style={{ margin: 0, textAlign: 'center', color: '#B4B2A9', fontSize: 12, padding: '8px 0' }}>{isTarget || isDragOver ? '여기에 놓기' : '카드를 여기에 놓으세요'}</p>
-                    : zCards.map(c => <CardItem key={c.id} card={c} />)
+                    : zCards.map(c => <CardItem key={c.id} card={c} state={placement[c.id] === c.ans ? 'correct' : 'wrong'} />)
                   }
                 </div>
               </div>
@@ -441,30 +456,15 @@ export default function Activity1({ studentName, onPrev, onNext, onGoHome, isCom
         </div>
       </div>
 
-      {/* 결과 / 버튼 */}
+      {/* 진행 상황 / 버튼 */}
       <div style={{ marginTop: '1.25rem', display: 'flex', alignItems: 'center', gap: 10, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
-        {checked && !isCustom && (
-          <div style={{ flex: 1, background: score === cards.length ? '#EAF3DE' : '#EFF6FD', border: `1px solid ${score === cards.length ? '#97C459' : '#85B7EB'}`, borderRadius: 10, padding: '10px 16px', fontSize: 14, fontWeight: 500, color: score === cards.length ? '#27500A' : '#0C447C' }}>
-            {score === cards.length
-              ? `🎉 완벽해요! ${cards.length}문장 모두 정확하게 분류했어요.`
-              : `${score} / ${cards.length} 정답 — 빨간 카드의 올바른 위치를 확인해 보세요.`}
-          </div>
-        )}
-        {checked && isCustom && (
-          <div style={{ flex: 1, background: '#EAF3DE', border: '1px solid #97C459', borderRadius: 10, padding: '10px 16px', fontSize: 14, fontWeight: 500, color: '#27500A' }}>
-            ✓ 분류가 저장됐어요! 다음 활동으로 이동하세요.
-          </div>
-        )}
-        {checked && <button onClick={doReset} style={{ padding: '10px 20px', borderRadius: 8, border: '1.5px solid #185FA5', background: '#fff', color: '#185FA5', fontWeight: 600, fontSize: 14, cursor: 'pointer' }}>다시 하기</button>}
-        {!checked && (
-          <button onClick={doCheck} disabled={!allPlaced} style={{
-            padding: '10px 24px', borderRadius: 8, border: 'none',
-            background: allPlaced ? (isCustom ? '#7B4F00' : '#185FA5') : '#D3D1C7',
-            color: '#fff', fontWeight: 600, fontSize: 14,
-            cursor: allPlaced ? 'pointer' : 'not-allowed', transition: 'background .15s',
-          }}>
-            {!allPlaced ? `카드 ${poolCards.length}장 남음` : isCustom ? '내 분류 저장하기' : '정답 확인하기'}
-          </button>
+        <div style={{ flex: 1, background: allCorrect ? '#EAF3DE' : '#EFF6FD', border: `1px solid ${allCorrect ? '#97C459' : '#85B7EB'}`, borderRadius: 10, padding: '10px 16px', fontSize: 14, fontWeight: 500, color: allCorrect ? '#27500A' : '#0C447C' }}>
+          {allCorrect
+            ? `🎉 완벽해요! ${cards.length}문장 모두 정확하게 분류했어요.`
+            : `맞게 놓은 카드 ${correctCount} / ${cards.length} — 빨간 카드는 다른 칸으로 옮겨 보세요.`}
+        </div>
+        {correctCount > 0 && (
+          <button onClick={doReset} style={{ padding: '10px 20px', borderRadius: 8, border: '1.5px solid #185FA5', background: '#fff', color: '#185FA5', fontWeight: 600, fontSize: 14, cursor: 'pointer' }}>처음부터 다시</button>
         )}
       </div>
 
